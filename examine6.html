@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>实验六</title>
+  <!-- 官方5.0版本ES模块标准CSS -->
+  <link rel="stylesheet" href="https://js.arcgis.com/5.0/@arcgis/core/assets/esri/themes/light/main.css">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: "微软雅黑", sans-serif;
+    }
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    /* 1. 页眉区域 */
+    #header {
+      width: 100%;
+      height: 60px;
+      background: linear-gradient(135deg, #2b579a 0%, #409eff 100%);
+      color: white;
+      display: flex;
+      align-items: center;
+      padding-left: 20px;
+      font-size: 20px;
+      font-weight: bold;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+
+    /* 主体容器 */
+    .main-container {
+      width: 100%;
+      height: calc(100% - 60px);
+      display: flex;
+    }
+
+    /* 2. 底图库区域 */
+    #basemap-gallery {
+      width: 260px;
+      height: 100%;
+      background-color: #f5f7fa;
+      padding: 20px;
+      border-right: 1px solid #e4e7ed;
+      overflow-y: auto;
+    }
+    #basemap-gallery h3 {
+      font-size: 16px;
+      margin-bottom: 15px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #409eff;
+      color: #303133;
+    }
+    .basemap-item {
+      width: 100%;
+      padding: 12px 15px;
+      margin-bottom: 10px;
+      background: white;
+      border: 1px solid #dcdfe6;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-size: 14px;
+      color: #606266;
+    }
+    .basemap-item:hover {
+      background-color: #ecf5ff;
+      border-color: #409eff;
+      color: #409eff;
+      transform: translateX(3px);
+    }
+    .basemap-item.active {
+      background-color: #409eff;
+      color: white;
+      border-color: #409eff;
+      font-weight: bold;
+    }
+
+    /* 3. 地图区域 */
+    #map-view {
+      flex: 1;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div id="header">🌍 实验六</div>
+
+  <div class="main-container">
+    <div id="basemap-gallery">
+      <h3>🗺️ 底图切换库</h3>
+      <div class="basemap-item active" data-basemap="streets-vector">街道矢量图</div>
+      <div class="basemap-item" data-basemap="topo-vector">地形矢量图</div>
+      <div class="basemap-item" data-basemap="satellite">卫星影像图</div>
+      <div class="basemap-item" data-basemap="dark-gray-vector">深色背景图</div>
+    </div>
+    <div id="map-view"></div>
+  </div>
+
+  <script type="module">
+    // 导入核心模块 + 新增功能模块
+    import Map from "https://js.arcgis.com/5.0/@arcgis/core/Map.js";
+    import MapView from "https://js.arcgis.com/5.0/@arcgis/core/views/MapView.js";
+    import FeatureLayer from "https://js.arcgis.com/5.0/@arcgis/core/layers/FeatureLayer.js";
+    import PopupTemplate from "https://js.arcgis.com/5.0/@arcgis/core/PopupTemplate.js";
+    import ScaleBar from "https://js.arcgis.com/5.0/@arcgis/core/widgets/ScaleBar.js";
+    import Legend from "https://js.arcgis.com/5.0/@arcgis/core/widgets/Legend.js";
+    import Search from "https://js.arcgis.com/5.0/@arcgis/core/widgets/Search.js";
+    import LayerList from "https://js.arcgis.com/5.0/@arcgis/core/widgets/LayerList.js";
+    import DistanceMeasurement2D from "https://js.arcgis.com/5.0/@arcgis/core/widgets/DistanceMeasurement2D.js";
+    import AreaMeasurement2D from "https://js.arcgis.com/5.0/@arcgis/core/widgets/AreaMeasurement2D.js";
+    import Bookmarks from "https://js.arcgis.com/5.0/@arcgis/core/widgets/Bookmarks.js";
+    import Expand from "https://js.arcgis.com/5.0/@arcgis/core/widgets/Expand.js";
+
+    // 1. 创建地图实例
+    const map = new Map({
+      basemap: "streets-vector"
+    });
+
+    // 2. 创建地图视图
+    const view = new MapView({
+      container: "map-view",
+      map: map,
+      center: [119.563, 25.915], // 初始中心点：福州长乐
+      zoom: 10,
+      popup: {
+        defaultPopupTemplateEnabled: false, // 禁用默认弹窗，使用自定义模板
+        dockEnabled: true,
+        dockOptions: {
+          buttonEnabled: false,
+          breakpoint: false
+        }
+      }
+    });
+
+    // 3. 加载专题图层 + 自定义弹窗模板
+    const featureLayer = new FeatureLayer({
+      url: "https://services.arcgis.com/V6ZHFr6zdgNZuVG0/arcgis/rest/services/World_Cities/FeatureServer/0",
+      title: "🌆 世界城市人口专题图层",
+      // 自定义弹窗：显示城市详细信息
+      popupTemplate: new PopupTemplate({
+        title: "🏙️ {CITY_NAME}",
+        content: [
+          {
+            type: "fields",
+            fieldInfos: [
+              { fieldName: "ADMIN_NAME", label: "所属行政区" },
+              { fieldName: "CNTRY_NAME", label: "所属国家" },
+              { fieldName: "POP", label: "人口数量", format: { places: 0, digitSeparator: true } },
+              { fieldName: "POP_CLASS", label: "人口等级" }
+            ]
+          }
+        ],
+        outFields: ["*"]
+      })
+    });
+    map.add(featureLayer);
+
+    // 4. 底图切换交互功能
+    const basemapItems = document.querySelectorAll(".basemap-item");
+    basemapItems.forEach(item => {
+      item.addEventListener("click", () => {
+        basemapItems.forEach(i => i.classList.remove("active"));
+        item.classList.add("active");
+        map.basemap = item.getAttribute("data-basemap");
+      });
+    });
+
+    // 5. 添加基础控件（比例尺、搜索、图层列表、图例）
+    view.ui.add(new ScaleBar({ view: view, unit: "metric" }), "bottom-left");
+    
+    // 搜索控件（折叠式）
+    const searchWidget = new Search({ view: view, placeholder: "🔍 搜索地点..." });
+    const searchExpand = new Expand({
+      view: view,
+      content: searchWidget,
+      expandIcon: "search",
+      expandTooltip: "搜索"
+    });
+    view.ui.add(searchExpand, "top-left");
+
+    // 图层列表（折叠式）
+    const layerList = new LayerList({ view: view });
+    const layerListExpand = new Expand({
+      view: view,
+      content: layerList,
+      expandIcon: "layers",
+      expandTooltip: "图层列表"
+    });
+    view.ui.add(layerListExpand, "top-right");
+
+    // 图例（折叠式）
+    const legend = new Legend({ view: view });
+    const legendExpand = new Expand({
+      view: view,
+      content: legend,
+      expandIcon: "legend",
+      expandTooltip: "图例"
+    });
+    view.ui.add(legendExpand, "top-right");
+
+    // 6. 新增：距离测量工具
+    const distanceMeasure = new DistanceMeasurement2D({ view: view });
+    const distanceExpand = new Expand({
+      view: view,
+      content: distanceMeasure,
+      expandIcon: "measure-line",
+      expandTooltip: "📏 距离测量"
+    });
+    view.ui.add(distanceExpand, "top-left");
+
+    // 7. 新增：面积测量工具
+    const areaMeasure = new AreaMeasurement2D({ view: view });
+    const areaExpand = new Expand({
+      view: view,
+      content: areaMeasure,
+      expandIcon: "measure-area",
+      expandTooltip: "📐 面积测量"
+    });
+    view.ui.add(areaExpand, "top-left");
+
+    // 8. 新增：书签工具（快速定位热门地点）
+    const bookmarks = new Bookmarks({
+      view: view,
+      bookmarks: [
+        {
+          name: "北京天安门",
+          viewpoint: { target: [116.404, 39.915], zoom: 12 }
+        },
+        {
+          name: "上海外滩",
+          viewpoint: { target: [121.490, 31.233], zoom: 13 }
+        },
+        {
+          name: "纽约",
+          viewpoint: { target: [-74.006, 40.713], zoom: 12 }
+        },
+        {
+          name: "东京",
+          viewpoint: { target: [139.692, 35.689], zoom: 12 }
+        }
+      ]
+    });
+    const bookmarksExpand = new Expand({
+      view: view,
+      content: bookmarks,
+      expandIcon: "bookmark",
+      expandTooltip: "🔖 书签"
+    });
+    view.ui.add(bookmarksExpand, "top-left");
+
+    // 加载完成提示
+    view.when(() => {
+      console.log("✅ 地图加载成功！所有功能正常运行");
+    }).catch(error => {
+      console.error("❌ 地图加载失败：", error);
+    });
+  </script>
+</body>
+</html>
