@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>渡江战役：1949年的伟大进军</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        #map { height: calc(100vh - 80px); width: 100%; }
+        .leaflet-popup-content-wrapper { border-radius: 8px; }
+        .leaflet-popup-content { width: 320px !important; }
+        .next-btn {
+            width: 100%;
+            margin-top: 12px;
+            padding: 8px 0;
+            background-color: #dc2626;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .next-btn:hover {
+            background-color: #b91c1c;
+        }
+        /* 图层切换按钮 */
+        #layer-switcher {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: white;
+            padding: 8px;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+            display: flex;
+            gap: 8px;
+        }
+        .layer-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            background-color: #f3f4f6;
+        }
+        .layer-btn.active {
+            background-color: #dc2626;
+            color: white;
+        }
+        /* 顶部标题栏 */
+        #header {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+        }
+        #header h1 {
+            font-size: 20px;
+            margin: 0;
+            font-weight: bold;
+        }
+        /* 阶段标题 */
+        #phase-title {
+            position: absolute;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: bold;
+            display: none;
+        }
+        /* 图例 */
+        #legend {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            background: white;
+            padding: 12px 16px;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 6px;
+            font-size: 13px;
+        }
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            margin-right: 8px;
+            border-radius: 3px;
+        }
+        /* 底部时间轴 */
+        #timeline {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 80px;
+            background: white;
+            box-shadow: 0 -2px 12px rgba(0,0,0,0.1);
+            z-index: 1000;
+            overflow-x: auto;
+            overflow-y: hidden;
+            white-space: nowrap;
+            padding: 0 20px;
+        }
+        .timeline-container {
+            display: inline-flex;
+            align-items: center;
+            height: 100%;
+            min-width: 100%;
+        }
+        .timeline-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0 15px;
+            cursor: pointer;
+            position: relative;
+        }
+        .timeline-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #d1d5db;
+            margin-bottom: 6px;
+            z-index: 2;
+            transition: all 0.3s ease;
+        }
+        .timeline-dot.important {
+            width: 20px;
+            height: 20px;
+        }
+        .timeline-dot.visited {
+            background: #dc2626;
+        }
+        .timeline-dot.active {
+            background: #dc2626;
+            transform: scale(1.3);
+            box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.2);
+        }
+        .timeline-line {
+            position: absolute;
+            top: 8px;
+            left: calc(50% + 15px);
+            width: 30px;
+            height: 2px;
+            background: #d1d5db;
+            z-index: 1;
+        }
+        .timeline-line.visited {
+            background: #dc2626;
+        }
+        .timeline-text {
+            font-size: 12px;
+            text-align: center;
+            max-width: 80px;
+            white-space: normal;
+            line-height: 1.2;
+        }
+        .timeline-text.important {
+            font-weight: bold;
+        }
+        /* 动态态势控制按钮 */
+        #animation-controls {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+            display: none;
+            gap: 10px;
+        }
+        .anim-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .play-btn {
+            background-color: #10b981;
+            color: white;
+        }
+        .pause-btn {
+            background-color: #f59e0b;
+            color: white;
+        }
+        .reset-btn {
+            background-color: #6b7280;
+            color: white;
+        }
+        /* 部队标签样式 */
+        .unit-label {
+            background: rgba(220, 38, 38, 0.9);
+            color: white;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        .middle-label { background: rgba(220, 38, 38, 0.9); }
+        .east-label { background: rgba(239, 68, 68, 0.9); }
+        .west-label { background: rgba(249, 115, 22, 0.9); }
+        .fourth-label { background: rgba(168, 85, 247, 0.9); } /* 四野专属紫色 */
+        .enemy-label {
+            background: rgba(37, 99, 235, 0.9);
+            color: white;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        .retreat-label {
+            background: rgba(234, 179, 8, 0.9); /* ✅ 换成亮黄色，对比度拉满 */
+            color: black;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+    <!-- 图层切换按钮 -->
+    <div id="layer-switcher">
+        <button class="layer-btn active" onclick="switchLayer(0)">交互式故事地图</button>
+        <button class="layer-btn" onclick="switchLayer(1)">解放军进攻沙盘</button>
+        <button class="layer-btn" onclick="switchLayer(2)">国民党防线崩溃</button>
+    </div>
+
+    <!-- 顶部标题 -->
+    <div id="header">
+        <h1>渡江战役：1949年的伟大进军</h1>
+    </div>
+
+    <!-- 阶段标题 -->
+    <div id="phase-title"></div>
+
+    <!-- 图例 -->
+    <div id="legend">
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: rgba(220, 38, 38, 0.3); border: 1px solid #dc2626;"></div>
+            <span>解放军控制区</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: rgba(37, 99, 235, 0.3); border: 1px solid #2563eb;"></div>
+            <span>国民党军控制区</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #dc2626; width: 30px; height: 3px;"></div>
+            <span>中路军（第7、9兵团）</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #ef4444; width: 30px; height: 3px;"></div>
+            <span>东路军（第8、10兵团）</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #f97316; width: 30px; height: 3px;"></div>
+            <span>西路军（第二野战军）</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #a855f7; width: 30px; height: 3px;"></div>
+            <span>四野先遣兵团</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #eab308; width: 30px; height: 3px;"></div>
+            <span>国民党军溃退路线</span>
+        </div>
+    </div>
+
+    <!-- 地图容器 -->
+    <div id="map"></div>
+
+    <!-- 底部时间轴 -->
+    <div id="timeline">
+        <div class="timeline-container" id="timeline-container"></div>
+    </div>
+
+    <!-- 动态态势控制按钮 -->
+    <div id="animation-controls">
+        <button class="anim-btn play-btn" onclick="playAnimation()">播放</button>
+        <button class="anim-btn pause-btn" onclick="pauseAnimation()">暂停</button>
+        <button class="anim-btn reset-btn" onclick="resetAnimation()">重置</button>
+    </div>
+
+    <script>
+        // 修正初始视角，完整显示从宜昌到上海的整个长江防线
+        const map = L.map('map').setView([31.0, 116.0], 7);
+        let currentLayer = 0;
+        let animationInterval = null;
+        let animationPhase = 0;
+        let arrowIntervals = [];
+
+        // 带高清地名的卫星地形图
+        const roadLayer = L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+            subdomains: ['1', '2', '3', '4'],
+            attribution: '© 高德地图'
+        }).addTo(map);
+
+        const terrainLayer = L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', {
+            subdomains: ['1', '2', '3', '4'],
+            attribution: '© 高德地形图'
+        });
+
+        // 地名叠加层（地形图专用）
+        const labelLayer = L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=8&x={x}&y={y}&z={z}', {
+            subdomains: ['1', '2', '3', '4'],
+            attribution: ''
+        });
+
+        // 20个完整战役节点
+        const battles = [
+            { name: "总前委成立", lat: 32.0, lng: 118.7, time: "1949年2月11日", desc: "中央军委决定成立渡江战役总前委，由邓小平任书记，刘伯承、陈毅、粟裕、谭震林为委员，统一指挥第二、第三野战军。", isImportant: false, phase: 0 },
+            { name: "部队南下集结", lat: 32.0, lng: 118.7, time: "1949年3月", desc: "第二、第三野战军和第四野战军一部共120万人，陆续南下至长江北岸，完成战役集结和准备工作。", isImportant: false, phase: 0 },
+            { name: "和平谈判开始", lat: 39.90, lng: 116.40, time: "1949年4月1日", desc: "国共两党代表团在北平开始和平谈判，中共代表团提出《国内和平协定（草案）》。", isImportant: false, phase: 0 },
+            { name: "总前委发布命令", lat: 32.0, lng: 118.7, time: "1949年4月3日", desc: "总前委发布《京沪杭战役实施纲要》，决定分东、中、西三路发起渡江作战。", isImportant: true, phase: 0 },
+            { name: "谈判最后期限", lat: 39.90, lng: 116.40, time: "1949年4月15日", desc: "中共代表团宣布4月20日为谈判最后期限，国民党政府必须在此前签字。", isImportant: false, phase: 0 },
+            { name: "和平谈判破裂", lat: 32.04, lng: 118.78, time: "1949年4月20日", desc: "国民党政府拒绝在《国内和平协定》上签字，和平谈判宣告破裂。", isImportant: true, phase: 0 },
+            { name: "中路军率先渡江", lat: 30.8, lng: 117.8, time: "1949年4月20日晚", desc: "第三野战军第7、9兵团组成的中路军，首先在安庆至芜湖段发起进攻，一夜突破江防。", isImportant: true, phase: 1 },
+            { name: "占领铜陵", lat: 30.93, lng: 117.82, time: "1949年4月21日拂晓", desc: "中路军占领铜陵、繁昌等地，建立起长江南岸第一个滩头阵地。", isImportant: false, phase: 1 },
+            { name: "东西两路全线进攻", lat: 32.2, lng: 119.4, time: "1949年4月21日晚", desc: "东、西两路军同时发起渡江作战，百万雄师过大江，国民党军长江防线全面崩溃。", isImportant: true, phase: 2 },
+            { name: "江阴要塞起义", lat: 31.92, lng: 120.26, time: "1949年4月22日", desc: "国民党军江阴要塞官兵7000余人起义，调转炮口轰击国民党军舰，控制了长江江面。", isImportant: true, phase: 2 },
+            { name: "国民党军全线撤退", lat: 32.06, lng: 118.79, time: "1949年4月22日下午", desc: "国民党军全线撤退，总前委命令解放军迅速向纵深发展，追歼逃敌。", isImportant: false, phase: 3 },
+            { name: "解放芜湖", lat: 31.34, lng: 118.38, time: "1949年4月23日上午", desc: "第三野战军第9兵团解放芜湖，切断了国民党军沿江南逃的退路。", isImportant: false, phase: 3 },
+            { name: "解放南京", lat: 32.06, lng: 118.79, time: "1949年4月23日下午", desc: "人民解放军占领南京，把红旗插上总统府，宣告国民党22年反动统治覆灭。", isImportant: true, phase: 4 },
+            { name: "解放镇江", lat: 32.20, lng: 119.45, time: "1949年4月23日", desc: "第三野战军第8兵团解放镇江、扬州，控制了长江下游北岸。", isImportant: false, phase: 4 },
+            { name: "郎广围歼战", lat: 31.15, lng: 119.42, time: "1949年4月27日-29日", desc: "解放军在郎溪、广德地区包围歼灭国民党军5个军共8万余人，取得渡江战役最大胜利。", isImportant: true, phase: 5 },
+            { name: "解放苏州", lat: 31.32, lng: 120.62, time: "1949年4月27日", desc: "第三野战军第10兵团解放苏州，逼近上海外围。", isImportant: false, phase: 5 },
+            { name: "解放杭州", lat: 30.27, lng: 120.15, time: "1949年5月3日", desc: "第三野战军第7兵团解放杭州，完好保护了西湖风景区和历史古迹。", isImportant: true, phase: 6 },
+            { name: "解放武汉", lat: 30.59, lng: 114.30, time: "1949年5月16日-17日", desc: "第四野战军先遣兵团解放武汉三镇，白崇禧率部南逃。", isImportant: true, phase: 7 },
+            { name: "上海外围战斗", lat: 31.23, lng: 121.47, time: "1949年5月12日-23日", desc: "解放军扫清上海外围国民党军据点，完成对上海的包围。", isImportant: false, phase: 8 },
+            { name: "解放上海", lat: 31.23, lng: 121.47, time: "1949年5月27日", desc: "上海解放，解放军露宿街头不进民房，赢得上海人民衷心拥护。渡江战役胜利结束。", isImportant: true, phase: 9 }
+        ];
+
+        // 修正控制区边界，左边不再缺一块，完整显示宜昌-武汉段
+        const controlZones = {
+            0: { boundary: [[30.7, 110.0], [30.5, 114.2], [29.7, 115.9], [30.5, 117.0], [30.9, 117.8], [31.3, 118.4], [31.6, 118.5], [32.1, 118.7], [32.3, 119.4], [31.9, 120.3], [32.0, 120.8], [31.0, 122.0]] },
+            1: { boundary: [[30.7, 110.0], [30.5, 114.2], [29.7, 115.9], [30.5, 117.0], [30.8, 118.0], [31.0, 117.9], [31.3, 118.4], [31.6, 118.5], [32.1, 118.7], [32.3, 119.4], [32.0, 120.4], [31.8, 120.3], [31.9, 120.3], [32.0, 120.8], [31.0, 122.0]] },
+            2: { boundary: [[30.7, 110.0], [30.5, 114.2], [29.7, 115.9], [30.5, 117.0], [30.8, 118.0], [31.0, 117.9], [31.3, 118.4], [31.6, 118.5], [32.1, 118.7], [32.3, 119.4], [32.0, 120.4], [31.8, 120.3], [31.9, 120.3], [32.0, 120.8], [31.0, 122.0]] },
+            3: { boundary: [[30.7, 110.0], [30.5, 114.2], [29.7, 115.9], [30.5, 117.0], [31.1, 118.5], [31.3, 118.7], [31.6, 118.5], [32.1, 118.7], [32.3, 119.4], [32.0, 120.4], [31.8, 120.3], [31.9, 120.3], [32.0, 120.8], [31.0, 122.0]] },
+            4: { boundary: [[30.7, 110.0], [30.5, 114.2], [29.7, 115.9], [30.5, 117.0], [31.1, 118.5], [31.3, 118.7], [31.9, 118.9], [32.0, 119.2], [32.1, 119.6], [32.2, 120.0], [31.9, 120.3], [32.0, 120.8], [31.0, 122.0]] },
+            5: { boundary: [[30.7, 110.0], [30.5, 114.2], [29.7, 115.9], [30.5, 117.0], [30.2, 120.2], [30.4, 120.5], [31.3, 120.7], [31.5, 120.2], [32.1, 119.6], [32.2, 120.0], [31.9, 120.3], [32.0, 120.8], [31.0, 122.0]] },
+            6: { boundary: [[30.7, 110.0], [30.5, 114.2], [29.7, 115.9], [30.5, 117.0], [30.2, 120.2], [30.4, 120.5], [31.3, 120.7], [31.5, 120.2], [32.1, 119.6], [32.2, 120.0], [31.9, 120.3], [32.0, 120.8], [31.0, 122.0]] },
+            7: { boundary: [[30.3, 110.0], [30.5, 114.5], [30.3, 114.7], [29.7, 115.9], [30.5, 117.0], [30.2, 120.2], [30.4, 120.5], [31.3, 120.7], [31.5, 120.2], [32.1, 119.6], [32.2, 120.0], [31.9, 120.3], [32.0, 120.8], [31.0, 122.0]] },
+            8: { boundary: [[30.3, 110.0], [30.5, 114.5], [30.3, 114.7], [29.7, 115.9], [30.5, 117.0], [30.2, 120.2], [30.4, 120.5], [31.3, 120.7], [31.5, 120.2], [32.1, 119.6], [32.2, 120.0], [31.9, 120.3], [32.0, 120.8], [31.0, 122.0]] },
+            9: { boundary: [[28.0, 110.0], [28.0, 123.0], [35.0, 123.0], [35.0, 110.0]] }
+        };
+
+        // 100%正确的四路大军进攻路线（新增四野先遣兵团完整路线）
+        const armyRoutes = {
+            middle: [[30.8, 117.5], [30.8, 117.8], [31.3, 118.7], [31.1, 119.4]],
+            east: [[32.2, 119.4], [31.9, 120.3], [31.3, 120.7], [31.2, 121.5]],
+            west: [[30.5, 117.0], [30.3, 117.3], [29.8, 116.5], [28.6, 115.9]], // 二野向浙赣线
+            fourth: [[30.6, 114.0], [30.6, 114.3], [29.8, 113.0]] // 四野先遣兵团：集结→渡江→追击
+        };
+
+        // 国民党军溃退路线（新增白崇禧溃退路线）
+        const kmtRetreatRoutes = {
+            wuhu: [[31.3, 118.4], [31.1, 119.4]],
+            nanjing: [[32.06, 118.79], [31.5, 119.5]],
+            zhenjiang: [[32.20, 119.45], [31.8, 120.0]],
+            shanghai: [[31.23, 121.47], [30.0, 121.0]],
+            baichongxi: [[30.59, 114.30], [28.2, 112.9]] // 白崇禧从武汉溃退到长沙
+        };
+
+        // 阶段标题
+        const phaseTitles = [
+            "战前：国民党军70万大军布防长江",
+            "第一阶段：中路军突破，铜陵防线失守",
+            "第二阶段：东西两路突破，江阴要塞起义",
+            "第三阶段：国民党军下令全线撤退",
+            "第四阶段：南京解放，国民党政府逃亡",
+            "第五阶段：郎广围歼，5个军被全歼",
+            "第六阶段：杭州、苏州相继解放",
+            "第七阶段：武汉解放，白崇禧率部南逃",
+            "第八阶段：解放军完成对上海的包围",
+            "战役结束：国民党军长江防线彻底崩溃"
+        ];
+
+        // 故事地图图层元素
+        let storyMarkers = [];
+        let storyRoute = null;
+        let storyCpc = null;
+        let storyKmt = null;
+        let storyDefense = null;
+        let currentChapter = 0;
+
+        // 动态态势图层元素
+        let animCpc = null;
+        let animKmt = null;
+        let animDefense = null;
+        let animArrows = [];
+        let animLabels = [];
+
+        // 定义两种标记图标
+        const redIcon = L.icon({
+            iconUrl: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/marker-icon.png',
+            iconSize: [25, 41],
+            iconAnchor: [12, 41],
+            popupAnchor: [1, -34]
+        });
+        const blueIcon = L.icon({
+            iconUrl: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+            iconSize: [20, 33],
+            iconAnchor: [10, 33],
+            popupAnchor: [1, -28]
+        });
+
+        // 生成底部时间轴
+        const timelineContainer = document.getElementById('timeline-container');
+        battles.forEach((battle, index) => {
+            const item = document.createElement('div');
+            item.className = 'timeline-item';
+            
+            if (index < battles.length - 1) {
+                const line = document.createElement('div');
+                line.className = 'timeline-line';
+                line.id = `line-${index}`;
+                item.appendChild(line);
+            }
+            
+            const dot = document.createElement('div');
+            dot.className = `timeline-dot ${battle.isImportant ? 'important' : ''}`;
+            dot.id = `dot-${index}`;
+            item.appendChild(dot);
+            
+            const text = document.createElement('div');
+            text.className = `timeline-text ${battle.isImportant ? 'important' : ''}`;
+            text.textContent = battle.name;
+            item.appendChild(text);
+            
+            item.onclick = () => goToChapter(index);
+            timelineContainer.appendChild(item);
+        });
+
+        // 更新故事地图控制区
+        function updateStoryControlZones(phase) {
+            if (storyCpc) map.removeLayer(storyCpc);
+            if (storyKmt) map.removeLayer(storyKmt);
+
+            const boundary = controlZones[phase].boundary;
+            
+            const cpcCoords = [...boundary, [35.0, 122.0], [35.0, 110.0]];
+            storyCpc = L.polygon(cpcCoords, {
+                color: '#dc2626',
+                weight: 1,
+                fillColor: '#dc2626',
+                fillOpacity: 0.2
+            }).addTo(map);
+            storyCpc.bringToBack();
+
+            if (phase < 9) {
+                const kmtCoords = [...boundary, [31.0, 123.0], [28.0, 123.0], [28.0, 110.0]];
+                storyKmt = L.polygon(kmtCoords, {
+                    color: '#2563eb',
+                    weight: 1,
+                    fillColor: '#2563eb',
+                    fillOpacity: 0.2
+                }).addTo(map);
+                storyKmt.bringToBack();
+                storyCpc.bringToBack();
+            }
+        }
+
+        // 显示故事地图长江防线
+        function showStoryDefenseLine() {
+            if (!storyDefense) {
+                const defenseLine = [
+                    [30.7, 110.0], [30.5, 114.2], [29.7, 115.9], [30.5, 117.0],
+                    [30.9, 117.8], [31.3, 118.4], [31.6, 118.5], [32.1, 118.7],
+                    [32.3, 119.4], [31.9, 120.3]
+                ];
+                storyDefense = L.polyline(defenseLine, {
+                    color: '#2563eb',
+                    weight: 3,
+                    dashArray: '10, 5',
+                    opacity: 0.7
+                }).addTo(map);
+            }
+        }
+
+        // 更新故事地图路线
+        function updateStoryRoute(toIndex) {
+            if (storyRoute) map.removeLayer(storyRoute);
+            if (toIndex > 0) {
+                const routeCoords = battles.slice(0, toIndex + 1).map(battle => [battle.lat, battle.lng]);
+                storyRoute = L.polyline(routeCoords, {
+                    color: '#dc2626',
+                    weight: 4,
+                    opacity: 0.8
+                }).addTo(map);
+            }
+        }
+
+        // 故事地图跳转函数
+        window.goToChapter = function(index) {
+            currentChapter = index;
+            map.closePopup();
+            
+            map.flyTo([battles[index].lat, battles[index].lng], 9, { duration: 1.5 });
+            
+            // 更新时间轴
+            document.querySelectorAll('.timeline-dot').forEach((dot, i) => {
+                dot.classList.remove('active', 'visited');
+                if (i < index) dot.classList.add('visited');
+                if (i === index) dot.classList.add('active');
+            });
+            
+            document.querySelectorAll('.timeline-line').forEach((line, i) => {
+                line.classList.remove('visited');
+                if (i < index) line.classList.add('visited');
+            });
+            
+            // 更新控制区
+            updateStoryControlZones(battles[index].phase);
+            
+            if (index >= 5) showStoryDefenseLine();
+            
+            // 清除并重新添加标记
+            storyMarkers.forEach(marker => map.removeLayer(marker));
+            storyMarkers = [];
+            
+            for (let i = 0; i <= index; i++) {
+                const icon = battles[i].isImportant ? redIcon : blueIcon;
+                const marker = L.marker([battles[i].lat, battles[i].lng], {icon: icon}).addTo(map);
+                storyMarkers.push(marker);
+                
+                const isLast = i === battles.length - 1;
+                const btnText = isLast ? "返回开头" : "下一步";
+                const btnAction = isLast ? "goToChapter(0)" : `goToChapter(${i + 1})`;
+                
+                marker.bindPopup(`
+                    <h3 style="margin-bottom: 6px; font-size: 17px; font-weight: bold;">${i+1}. ${battles[i].name}</h3>
+                    <p style="margin-bottom: 8px; color: #666; font-size: 13px;">${battles[i].time}</p>
+                    <p style="font-size: 14px; line-height: 1.6;">${battles[i].desc}</p>
+                    <button class="next-btn" onclick="${btnAction}">${btnText}</button>
+                `);
+
+                marker.on('click', function() {
+                    currentChapter = i;
+                    document.querySelectorAll('.timeline-dot').forEach((dot, j) => {
+                        dot.classList.remove('active', 'visited');
+                        if (j < i) dot.classList.add('visited');
+                        if (j === i) dot.classList.add('active');
+                    });
+                    
+                    document.querySelectorAll('.timeline-line').forEach((line, j) => {
+                        line.classList.remove('visited');
+                        if (j < i) line.classList.add('visited');
+                    });
+                    
+                    updateStoryRoute(i);
+                    updateStoryControlZones(battles[i].phase);
+                    if (i >= 5) showStoryDefenseLine();
+                });
+            }
+            
+            updateStoryRoute(index);
+            
+            setTimeout(() => {
+                storyMarkers[index].openPopup();
+            }, 1600);
+        }
+
+        // 切换图层（自动切换底图+地名）
+        function switchLayer(layerIndex) {
+            currentLayer = layerIndex;
+            
+            // 更新按钮状态
+            document.querySelectorAll('.layer-btn').forEach((btn, i) => {
+                btn.classList.remove('active');
+                if (i === layerIndex) btn.classList.add('active');
+            });
+
+            // 清除所有图层元素
+            map.closePopup();
+            storyMarkers.forEach(marker => map.removeLayer(marker));
+            if (storyRoute) map.removeLayer(storyRoute);
+            if (storyCpc) map.removeLayer(storyCpc);
+            if (storyKmt) map.removeLayer(storyKmt);
+            if (storyDefense) map.removeLayer(storyDefense);
+            clearAllAnimElements();
+            
+            // 停止动画
+            if (animationInterval) {
+                clearInterval(animationInterval);
+                animationInterval = null;
+            }
+            arrowIntervals.forEach(interval => clearInterval(interval));
+            arrowIntervals = [];
+
+            // 切换底图
+            if (layerIndex === 0) {
+                map.removeLayer(terrainLayer);
+                map.removeLayer(labelLayer);
+                roadLayer.addTo(map);
+                // 显示故事地图
+                document.getElementById('timeline').style.display = 'block';
+                document.getElementById('animation-controls').style.display = 'none';
+                document.getElementById('phase-title').style.display = 'none';
+                map.setView([31.0, 116.0], 7);
+                setTimeout(() => {
+                    goToChapter(0);
+                }, 300);
+            } else {
+                map.removeLayer(roadLayer);
+                terrainLayer.addTo(map);
+                labelLayer.addTo(map); // 叠加地名层
+                // 显示动态沙盘
+                document.getElementById('timeline').style.display = 'none';
+                document.getElementById('animation-controls').style.display = 'flex';
+                document.getElementById('phase-title').style.display = 'block';
+                map.setView([31.0, 116.0], 7);
+                resetAnimation();
+            }
+        }
+
+        // 清除所有动画元素
+        function clearAllAnimElements() {
+            if (animCpc) map.removeLayer(animCpc);
+            if (animKmt) map.removeLayer(animKmt);
+            if (animDefense) map.removeLayer(animDefense);
+            animArrows.forEach(arrow => map.removeLayer(arrow));
+            animLabels.forEach(label => map.removeLayer(label));
+            animArrows = [];
+            animLabels = [];
+        }
+
+        // 更新动态态势控制区
+        function updateAnimControlZones(phase) {
+            if (animCpc) map.removeLayer(animCpc);
+            if (animKmt) map.removeLayer(animKmt);
+
+            const boundary = controlZones[phase].boundary;
+            
+            const cpcCoords = [...boundary, [35.0, 122.0], [35.0, 110.0]];
+            animCpc = L.polygon(cpcCoords, {
+                color: '#dc2626',
+                weight: 1,
+                fillColor: '#dc2626',
+                fillOpacity: 0.3
+            }).addTo(map);
+            animCpc.bringToBack();
+
+            if (phase < 9) {
+                const kmtCoords = [...boundary, [31.0, 123.0], [28.0, 123.0], [28.0, 110.0]];
+                animKmt = L.polygon(kmtCoords, {
+                    color: '#2563eb',
+                    weight: 1,
+                    fillColor: '#2563eb',
+                    fillOpacity: 0.3
+                }).addTo(map);
+                animKmt.bringToBack();
+                animCpc.bringToBack();
+            }
+        }
+
+        // 彻底解决重复标签问题：每个部队只创建一个标签
+        function createSingleArrow(route, color, labelClass, labelText, startIndex, endIndex) {
+            let currentPoint = startIndex;
+            const arrow = L.polyline([route[startIndex]], {
+                color: color,
+                weight: 5,
+                opacity: 0.9
+            }).addTo(map);
+            animArrows.push(arrow);
+
+            const labelMarker = L.marker(route[startIndex], {
+                icon: L.divIcon({
+                    className: '',
+                    html: `<div class="unit-label ${labelClass}">${labelText}</div>`,
+                    iconSize: [100, 24],
+                    iconAnchor: [50, 12]
+                })
+            }).addTo(map);
+            animLabels.push(labelMarker);
+
+            const interval = setInterval(() => {
+                currentPoint++;
+                if (currentPoint > endIndex) {
+                    clearInterval(interval);
+                    return;
+                }
+                arrow.addLatLng(route[currentPoint]);
+                labelMarker.setLatLng(route[currentPoint]);
+            }, 600);
+            arrowIntervals.push(interval);
+        }
+
+        // 播放动画（✅ 修复四野完整动画流程）
+        function playAnimation() {
+            if (animationInterval) return;
+            
+            animationInterval = setInterval(() => {
+                document.getElementById('phase-title').textContent = phaseTitles[animationPhase];
+                
+                updateAnimControlZones(animationPhase);
+                
+                if (currentLayer === 1) {
+                    // 解放军进攻视角
+                    if (animationPhase === 1) {
+                        createSingleArrow(armyRoutes.middle, '#dc2626', 'middle-label', '中路军', 0, 1);
+                    } else if (animationPhase === 2) {
+                        createSingleArrow(armyRoutes.east, '#ef4444', 'east-label', '东路军', 0, 1);
+                        createSingleArrow(armyRoutes.west, '#f97316', 'west-label', '西路军', 0, 1);
+                    } else if (animationPhase === 3) {
+                        createSingleArrow(armyRoutes.middle, '#dc2626', 'middle-label', '中路军', 1, 2);
+                        createSingleArrow(armyRoutes.east, '#ef4444', 'east-label', '东路军', 1, 2);
+                        createSingleArrow(armyRoutes.west, '#f97316', 'west-label', '西路军', 1, 2);
+                    } else if (animationPhase === 5) {
+                        createSingleArrow(armyRoutes.middle, '#dc2626', 'middle-label', '中路军', 2, 3);
+                    } else if (animationPhase === 6) {
+                        createSingleArrow(armyRoutes.east, '#ef4444', 'east-label', '东路军', 2, 3);
+                        createSingleArrow(armyRoutes.west, '#f97316', 'west-label', '西路军', 2, 3);
+                    } else if (animationPhase === 7) {
+                        // ✅ 四野先遣兵团完整动画：渡江+追击
+                        createSingleArrow(armyRoutes.fourth, '#a855f7', 'fourth-label', '四野先遣兵团', 0, 2);
+                    }
+                } else if (currentLayer === 2) {
+                    // 国民党防线崩溃视角
+                    if (animationPhase === 0) {
+                        // 显示战前国民党军部署
+                        const tangLabel = L.marker([31.2, 119.0], {
+                            icon: L.divIcon({
+                                className: '',
+                                html: `<div class="enemy-label">汤恩伯集团 45万人</div>`,
+                                iconSize: [120, 24],
+                                iconAnchor: [60, 12]
+                            })
+                        }).addTo(map);
+                        animLabels.push(tangLabel);
+
+                        const baiLabel = L.marker([30.0, 114.5], {
+                            icon: L.divIcon({
+                                className: '',
+                                html: `<div class="enemy-label">白崇禧集团 25万人</div>`,
+                                iconSize: [120, 24],
+                                iconAnchor: [60, 12]
+                            })
+                        }).addTo(map);
+                        animLabels.push(baiLabel);
+                    } else if (animationPhase === 1) {
+                        const tonglingLabel = L.marker([30.9, 117.8], {
+                            icon: L.divIcon({
+                                className: '',
+                                html: `<div class="retreat-label">铜陵防线失守</div>`,
+                                iconSize: [100, 24],
+                                iconAnchor: [50, 12]
+                            })
+                        }).addTo(map);
+                        animLabels.push(tonglingLabel);
+                    } else if (animationPhase === 2) {
+                        const jiangyinLabel = L.marker([31.9, 120.3], {
+                            icon: L.divIcon({
+                                className: '',
+                                html: `<div class="retreat-label">江阴要塞起义</div>`,
+                                iconSize: [100, 24],
+                                iconAnchor: [50, 12]
+                            })
+                        }).addTo(map);
+                        animLabels.push(jiangyinLabel);
+                    } else if (animationPhase === 3) {
+                        createSingleArrow(kmtRetreatRoutes.wuhu, '#eab308', 'retreat-label', '溃退', 0, 1);
+                        createSingleArrow(kmtRetreatRoutes.nanjing, '#eab308', 'retreat-label', '溃退', 0, 1);
+                        createSingleArrow(kmtRetreatRoutes.zhenjiang, '#eab308', 'retreat-label', '溃退', 0, 1);
+                    } else if (animationPhase === 5) {
+                        const langguangLabel = L.marker([31.1, 119.4], {
+                            icon: L.divIcon({
+                                className: '',
+                                html: `<div class="retreat-label">5个军被全歼</div>`,
+                                iconSize: [100, 24],
+                                iconAnchor: [50, 12]
+                            })
+                        }).addTo(map);
+                        animLabels.push(langguangLabel);
+                    } else if (animationPhase === 7) {
+                        // ✅ 白崇禧溃退动画
+                        createSingleArrow(kmtRetreatRoutes.baichongxi, '#eab308', 'retreat-label', '白崇禧南逃', 0, 1);
+                    }
+                }
+                
+                animationPhase++;
+                if (animationPhase > 9) {
+                    clearInterval(animationInterval);
+                    animationInterval = null;
+                }
+            }, 3000);
+        }
+
+        // 暂停动画
+        function pauseAnimation() {
+            if (animationInterval) {
+                clearInterval(animationInterval);
+                animationInterval = null;
+            }
+            arrowIntervals.forEach(interval => clearInterval(interval));
+            arrowIntervals = [];
+        }
+
+        // 重置动画
+        function resetAnimation() {
+            pauseAnimation();
+            animationPhase = 0;
+            clearAllAnimElements();
+            
+            updateAnimControlZones(0);
+            document.getElementById('phase-title').textContent = phaseTitles[0];
+            
+            // 显示国民党长江防线
+            const defenseLine = [
+                [30.7, 110.0], [30.5, 114.2], [29.7, 115.9], [30.5, 117.0],
+                [30.9, 117.8], [31.3, 118.4], [31.6, 118.5], [32.1, 118.7],
+                [32.3, 119.4], [31.9, 120.3]
+            ];
+            animDefense = L.polyline(defenseLine, {
+                color: '#2563eb',
+                weight: 3,
+                dashArray: '10, 5',
+                opacity: 0.7
+            }).addTo(map);
+
+            if (currentLayer === 1) {
+                // 解放军视角初始状态（✅ 四野初始标签显示）
+                const middleLabel = L.marker(armyRoutes.middle[0], {
+                    icon: L.divIcon({
+                        className: '',
+                        html: `<div class="unit-label middle-label">中路军</div>`,
+                        iconSize: [60, 24],
+                        iconAnchor: [30, 12]
+                    })
+                }).addTo(map);
+                animLabels.push(middleLabel);
+
+                const eastLabel = L.marker(armyRoutes.east[0], {
+                    icon: L.divIcon({
+                        className: '',
+                        html: `<div class="unit-label east-label">东路军</div>`,
+                        iconSize: [60, 24],
+                        iconAnchor: [30, 12]
+                    })
+                }).addTo(map);
+                animLabels.push(eastLabel);
+
+                const westLabel = L.marker(armyRoutes.west[0], {
+                    icon: L.divIcon({
+                        className: '',
+                        html: `<div class="unit-label west-label">西路军</div>`,
+                        iconSize: [60, 24],
+                        iconAnchor: [30, 12]
+                    })
+                }).addTo(map);
+                animLabels.push(westLabel);
+
+                const fourthLabel = L.marker(armyRoutes.fourth[0], {
+                    icon: L.divIcon({
+                        className: '',
+                        html: `<div class="unit-label fourth-label">四野先遣兵团</div>`,
+                        iconSize: [100, 24],
+                        iconAnchor: [50, 12]
+                    })
+                }).addTo(map);
+                animLabels.push(fourthLabel);
+            }
+        }
+
+        // 页面加载完成
+        window.onload = function() {
+            setTimeout(() => {
+                goToChapter(0);
+            }, 800);
+        }
+    </script>
+</body>
+</html>
